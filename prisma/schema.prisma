@@ -1,0 +1,96 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String @id @default(uuid())
+  email        String @unique
+  name         String
+  passwordHash String
+  role         Role   @default(USER)
+
+  services     Service[]
+  appointments Appointment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Service {
+  id              String      @id @default(uuid())
+  name            String
+  type            ServiceType
+  providerId      String
+  durationMinutes Int
+
+  provider           User           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  appointments   Appointment[]
+  availabilities Availability[]
+
+  createdAt DateTime @default(now())
+
+  @@index([providerId])
+}
+
+model Availability {
+  id        String   @id @default(uuid())
+  serviceId String
+  dayOfWeek Int //(0 = Sunday, 6 = Saturday)
+  startTime String  //(HH:MM)
+  endTime   String  //(HH:MM)
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, dayOfWeek])
+  @@unique([serviceId, dayOfWeek, startTime, endTime])
+}
+
+model Appointment {
+  id        String @id @default(uuid())
+  userId    String
+  serviceId String
+  slotId    String @unique
+
+  date      String  //(YYYY-MM-DD)
+  startTime String  //(HH:MM)
+  endTime   String  //(HH:MM)
+  status    AppointmentStatus
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([serviceId, date])
+}
+
+enum Role {
+  SERVICE_PROVIDER
+  USER
+}
+
+enum ServiceType {
+  MEDICAL
+  HOUSE_HELP
+  BEAUTY
+  FITNESS
+  EDUCATION
+  OTHER
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CANCELLED
+}
